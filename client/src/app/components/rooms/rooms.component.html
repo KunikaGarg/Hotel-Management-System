@@ -1,0 +1,118 @@
+<!-- Page Header -->
+<div class="page-header fade-in-up">
+  <h1><i class="fas fa-door-open"></i> Explore Our Rooms</h1>
+  <p>Find the perfect room for your stay</p>
+</div>
+
+<!-- Loading State -->
+<div *ngIf="loading" class="text-center my-5">
+  <div class="spinner-border text-primary" role="status">
+    <span class="sr-only">Loading...</span>
+  </div>
+  <p class="mt-3 text-muted">Loading available rooms...</p>
+</div>
+
+<!-- Error State -->
+<div *ngIf="error" class="alert alert-danger fade-in-up">
+  <i class="fas fa-exclamation-triangle"></i> {{error}}
+</div>
+
+<!-- Rooms Grid -->
+<div class="row" *ngIf="!loading">
+  <div class="col-lg-4 col-md-6 mb-4" *ngFor="let room of rooms; let i = index">
+    <div class="room-card fade-in-up" [style.animation-delay]="(i * 0.1) + 's'">
+      <!-- Room Image -->
+      <div class="room-image">
+        <img [src]="getRoomImage(room)"
+             [alt]="(room.roomType || 'Room') + ' room'"
+             class="room-image-tag"
+             (error)="onRoomImageError(room)">
+        <div class="room-overlay">
+          <span class="room-status-badge" [ngClass]="getStatusClass(room.status)">
+            <i class="fas" [ngClass]="room.status === 'available' ? 'fa-check-circle' : 'fa-times-circle'"></i>
+            {{room.status}}
+          </span>
+        </div>
+      </div>
+      
+      <!-- Room Details -->
+      <div class="room-details">
+        <div class="room-header">
+          <h4 class="room-title">
+            <span class="badge badge-dark mr-2" style="font-size: 0.75rem;">Room {{room.roomNumber}}</span>
+            {{room.roomType}} Room
+          </h4>
+          <span class="room-type-badge" [ngClass]="getRoomTypeClass(room.roomType)">
+            Floor {{room.floor}}
+          </span>
+        </div>
+        
+        <p class="room-description">{{room.description || 'Comfortable and well-appointed room'}}</p>
+        
+        <!-- Room Info Grid -->
+        <div class="room-info-grid">
+          <div class="info-item">
+            <i class="fas fa-building"></i>
+            <span>Floor {{room.floor || 'N/A'}}</span>
+          </div>
+          <div class="info-item">
+            <i class="fas fa-users"></i>
+            <span>{{room.capacity || 2}} Guests</span>
+          </div>
+          <div class="info-item">
+            <i class="fas fa-bed"></i>
+            <span>{{room.bedType || 'Queen'}}</span>
+          </div>
+          <div class="info-item">
+            <i class="fas fa-rupee-sign"></i>
+            <span>{{room.price | currencyInr}}/night</span>
+          </div>
+        </div>
+        
+        <!-- Amenities -->
+        <div class="amenities-section" *ngIf="room.amenities && room.amenities.length > 0">
+          <h6 class="amenities-title">
+            <i class="fas fa-star"></i> Amenities
+          </h6>
+          <div class="amenities-list">
+            <span class="amenity-badge" *ngFor="let amenity of room.amenities.slice(0, 4)">
+              <i class="fas fa-check-circle"></i> {{amenity}}
+            </span>
+            <span class="amenity-badge more-badge" *ngIf="room.amenities.length > 4">
+              +{{room.amenities.length - 4}} more
+            </span>
+          </div>
+        </div>
+        
+        <!-- Price and Action -->
+        <div class="room-footer">
+          <div class="price-section">
+            <span class="price-label">From</span>
+            <span class="price-amount">{{room.price | currencyInr}}</span>
+            <span class="price-period">/night</span>
+          </div>
+          <a [routerLink]="['/booking', room.id]" 
+             class="btn btn-book"
+             *ngIf="room.status === 'available'">
+            <i class="fas fa-calendar-check"></i> Book Now
+          </a>
+          <button class="btn btn-unavailable" disabled *ngIf="room.status !== 'available'">
+            <i class="fas fa-ban"></i> Not Available
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty State -->
+  <div class="col-12" *ngIf="rooms.length === 0">
+    <div class="empty-state">
+      <i class="fas fa-bed empty-icon"></i>
+      <h3>No Rooms Available</h3>
+      <p>Please check back later or contact us for more information.</p>
+      <a routerLink="/" class="btn btn-primary">
+        <i class="fas fa-home"></i> Back to Home
+      </a>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,186 @@
+<div class="container">
+  <div class="row">
+    <div class="col-md-8">
+      <div class="card">
+        <div class="card-header bg-info text-white">
+          <h4><i class="fas fa-calendar-check"></i> Make a Booking</h4>
+        </div>
+        <div class="card-body">
+          <div *ngIf="error" class="alert alert-danger">{{error}}</div>
+          <div *ngIf="success" class="alert alert-success">{{success}}</div>
+          
+          <form [formGroup]="bookingForm" (ngSubmit)="onSubmit()">
+            <div class="row">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="checkInDate">Check-in Date</label>
+                  <input type="date" formControlName="checkInDate" class="form-control"
+                         [attr.min]="today"
+                         [ngClass]="{ 'is-invalid': submitted && f.checkInDate.errors }" />
+                  <div *ngIf="submitted && f.checkInDate.errors" class="invalid-feedback">
+                    <div *ngIf="f.checkInDate.errors.required">Check-in date is required</div>
+                    <div *ngIf="f.checkInDate.errors.minDate">Check-in date cannot be before today</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="checkOutDate">Check-out Date</label>
+                  <input type="date" formControlName="checkOutDate" class="form-control" 
+                         [ngClass]="{ 'is-invalid': submitted && f.checkOutDate.errors }" />
+                  <div *ngIf="submitted && f.checkOutDate.errors" class="invalid-feedback">
+                    <div *ngIf="f.checkOutDate.errors.required">Check-out date is required</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="numberOfGuests">Number of Guests</label>
+              <input type="number" formControlName="numberOfGuests" class="form-control" 
+                     [ngClass]="{ 'is-invalid': submitted && f.numberOfGuests.errors }" />
+              <div *ngIf="submitted && f.numberOfGuests.errors" class="invalid-feedback">
+                <div *ngIf="f.numberOfGuests.errors.required">Number of guests is required</div>
+                <div *ngIf="f.numberOfGuests.errors.min">At least 1 guest required</div>
+              </div>
+            </div>
+
+            <hr>
+            <h5>Guest Details</h5>
+
+            <div class="form-group">
+              <label for="guestName">Full Name</label>
+              <input type="text" formControlName="guestName" class="form-control" 
+                     [ngClass]="{ 'is-invalid': submitted && f.guestName.errors }" />
+              <div *ngIf="submitted && f.guestName.errors" class="invalid-feedback">
+                <div *ngIf="f.guestName.errors.required">Name is required</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="guestEmail">Email</label>
+              <input type="email" formControlName="guestEmail" class="form-control" 
+                     [ngClass]="{ 'is-invalid': submitted && f.guestEmail.errors }" />
+              <div *ngIf="submitted && f.guestEmail.errors" class="invalid-feedback">
+                <div *ngIf="f.guestEmail.errors.required">Email is required</div>
+                <div *ngIf="f.guestEmail.errors.email">Email must be valid</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="guestPhone">Phone Number</label>
+              <input type="text" formControlName="guestPhone" class="form-control" 
+                     [ngClass]="{ 'is-invalid': submitted && f.guestPhone.errors }" />
+              <div *ngIf="submitted && f.guestPhone.errors" class="invalid-feedback">
+                <div *ngIf="f.guestPhone.errors.required">Phone is required</div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="gender">Gender</label>
+                  <select formControlName="gender" class="form-control"
+                          [ngClass]="{ 'is-invalid': submitted && f.gender.errors }">
+                    <option value="">Select gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <div *ngIf="submitted && f.gender.errors" class="invalid-feedback">
+                    <div *ngIf="f.gender.errors.required">Gender is required</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <div class="form-group">
+                  <label for="proofDetail">Proof Detail</label>
+                  <input type="text" formControlName="proofDetail" class="form-control"
+                         placeholder="Aadhaar / PAN / Passport / DL"
+                         [ngClass]="{ 'is-invalid': submitted && f.proofDetail.errors }" />
+                  <div *ngIf="submitted && f.proofDetail.errors" class="invalid-feedback">
+                    <div *ngIf="f.proofDetail.errors.required">Proof detail is required</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group" *ngIf="!isLoggedIn">
+              <label for="password">Create Password</label>
+              <input type="password" formControlName="password" class="form-control"
+                     placeholder="Create password for future login"
+                     [ngClass]="{ 'is-invalid': submitted && f.password.errors }" />
+              <small class="form-text text-muted">
+                This password will let you log in later and view your booking details.
+              </small>
+              <div *ngIf="submitted && f.password.errors" class="invalid-feedback d-block">
+                <div *ngIf="f.password.errors.required">Password is required for direct booking</div>
+                <div *ngIf="f.password.errors.minlength">Password must be at least 6 characters</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="specialRequests">Special Requests (Optional)</label>
+              <textarea formControlName="specialRequests" class="form-control" rows="3"></textarea>
+            </div>
+
+            <div class="alert alert-info" *ngIf="isLoggedIn">
+              Your saved profile details are prefilled. Booking will be linked to your existing account.
+            </div>
+
+            <div class="form-group">
+              <button [disabled]="loading" class="btn btn-info btn-block btn-lg">
+                <span *ngIf="loading" class="spinner-border spinner-border-sm mr-1"></span>
+                Confirm Booking
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card" *ngIf="room">
+        <div class="card-header bg-secondary text-white">
+          <h5>Booking Summary</h5>
+        </div>
+        <div class="card-body">
+          <h6>Room {{room.roomNumber}}</h6>
+          <p class="text-muted">{{room.roomType | uppercase}}</p>
+          
+          <ul class="list-unstyled">
+            <li><strong>Price per night:</strong> {{room.price | currencyInr}}</li>
+            <li><strong>Capacity:</strong> {{room.capacity}} guests</li>
+            <li><strong>Bed Type:</strong> {{room.bedType}}</li>
+          </ul>
+
+          <hr>
+
+          <div *ngIf="calculateTotal() > 0">
+            <h5>Total Amount</h5>
+            <h3 class="text-success">{{calculateTotal() | currencyInr}}</h3>
+            <p class="text-muted">
+              <small>
+                {{calculateTotal() / (room.price || 1)}} night(s) × {{room.price | currencyInr}}
+              </small>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-3">
+        <div class="card-body">
+          <h6><i class="fas fa-info-circle"></i> Booking Policy</h6>
+          <ul class="small">
+            <li>Check-in: 2:00 PM</li>
+            <li>Check-out: 11:00 AM</li>
+            <li>Cancellation: Free up to 24 hours before check-in</li>
+            <li>Payment: Due at check-in</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
