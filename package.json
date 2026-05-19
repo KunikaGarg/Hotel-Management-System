@@ -1,0 +1,55 @@
+{
+  "name": "hotel-management-microservices",
+  "version": "2.0.0",
+  "description": "Hotel Management System - Microservices Architecture",
+  "main": "index.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "dev:backend": "nodemon backend/server.js",
+    "start": "node src/server.js",
+    "start:backend": "node backend/server.js",
+    "install:all": "npm install && cd services/api-gateway && npm install && cd ../auth-service && npm install && cd ../room-service && npm install && cd ../booking-service && npm install && cd ../../client && npm install",
+    "dev:gateway": "cd services/api-gateway && npm run dev",
+    "dev:auth": "cd services/auth-service && npm run dev",
+    "dev:rooms": "cd services/room-service && npm run dev",
+    "dev:bookings": "cd services/booking-service && npm run dev",
+    "dev:client": "cd client && npm start",
+    "dev:all": "concurrently \"npm run dev:auth\" \"npm run dev:rooms\" \"npm run dev:bookings\" \"npm run dev:gateway\" \"npm run dev:client\"",
+    "start:gateway": "cd services/api-gateway && npm start",
+    "start:auth": "cd services/auth-service && npm start",
+    "start:rooms": "cd services/room-service && npm start",
+    "start:bookings": "cd services/booking-service && npm start",
+    "start:client": "cd client && npm start",
+    "start:all": "concurrently \"npm run start:auth\" \"npm run start:rooms\" \"npm run start:bookings\" \"npm run start:gateway\"",
+    "docker:up": "docker-compose -f docker-compose.microservices.yml up -d",
+    "docker:down": "docker-compose -f docker-compose.microservices.yml down",
+    "docker:logs": "docker-compose -f docker-compose.microservices.yml logs -f",
+    "docker:build": "docker-compose -f docker-compose.microservices.yml build",
+    "dynamodb:start": "docker run -d -p 8000:8000 --name dynamodb-local amazon/dynamodb-local",
+    "dynamodb:stop": "docker stop dynamodb-local && docker rm dynamodb-local",
+    "dynamodb:local": "docker-compose up -d dynamodb-local dynamodb-admin",
+    "seed-dynamodb": "node scripts/seed-dynamodb-local.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "hotel",
+    "management",
+    "microservices",
+    "nodejs",
+    "express",
+    "dynamodb",
+    "angular"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^7.0.0",
+    "nodemon": "^2.0.15"
+  },
+  "dependencies": {
+    "axios": "^0.27.2"
+  },
+  "engines": {
+    "node": ">=14.x"
+  }
+}
