@@ -87,6 +87,18 @@ export class AuthService {
   getUsers(): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/auth/users`);
   }
+
+  createStaff(staffData: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/auth/users`, staffData);
+  }
+
+  deleteUser(userId: string): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/auth/users/${userId}`);
+  }
+
+  cleanupOldGuests(): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/auth/cleanup-guests`, {});
+  }
 }
 
 // Made with Bob

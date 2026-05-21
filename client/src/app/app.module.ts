@@ -12,6 +12,7 @@ import { RoomsComponent } from './components/rooms/rooms.component';
 import { BookingComponent } from './components/booking/booking.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { FooterComponent } from './components/footer/footer.component';
+import { ReportsComponent } from './components/reports/reports.component';
 
 // Services
 import { AuthService } from './services/auth.service';
@@ -27,6 +28,7 @@ import { ErrorInterceptor } from './helpers/error.interceptor';
 
 // Pipes
 import { CurrencyInrPipe } from './pipes/currency-inr.pipe';
+import { PhoneFormatPipe } from './pipes/phone-format.pipe';
 
 @NgModule({
   declarations: [
@@ -38,7 +40,9 @@ import { CurrencyInrPipe } from './pipes/currency-inr.pipe';
     BookingComponent,
     DashboardComponent,
     FooterComponent,
-    CurrencyInrPipe
+    ReportsComponent,
+    CurrencyInrPipe,
+    PhoneFormatPipe
   ],
   imports: [
     BrowserModule,

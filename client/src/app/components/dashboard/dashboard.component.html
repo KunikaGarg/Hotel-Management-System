@@ -85,7 +85,6 @@
             <th>Check-Out</th>
             <th>Status</th>
             <th>Total</th>
-            <th>Help Status</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -104,34 +103,108 @@
             </td>
             <td>{{booking.total | currencyInr}}</td>
             <td>
-              <span *ngIf="booking.helpRequest && booking.helpRequest.status !== 'none'"
-                    class="badge"
-                    [ngClass]="getHelpStatusBadge(booking.helpRequest.status)">
-                {{booking.helpRequest.status | uppercase}}
-              </span>
-              <span *ngIf="!booking.helpRequest || booking.helpRequest.status === 'none'"
-                    class="text-muted">
-                No request
-              </span>
-            </td>
-            <td>
-              <button *ngIf="canRequestHelp(booking)"
-                      class="btn btn-sm btn-warning"
-                      (click)="openHelpModal(booking)">
-                <i class="fas fa-question-circle"></i> Request Help
+              <button *ngIf="booking.status === 'confirmed'"
+                      class="btn btn-sm btn-success mb-1"
+                      (click)="checkIn(booking.id)">
+                <i class="fas fa-sign-in-alt"></i> Check In
               </button>
-              <span *ngIf="booking.helpRequest && booking.helpRequest.status === 'pending'"
-                    class="text-info">
-                <i class="fas fa-clock"></i> Pending
-              </span>
-              <span *ngIf="booking.helpRequest && booking.helpRequest.status === 'assigned'"
-                    class="text-primary">
-                <i class="fas fa-user-check"></i> Staff Assigned
-              </span>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- Help Requests Section (Below Table) -->
+    <div *ngIf="!bookingsLoading && !bookingsError && guestBookings.length > 0" class="mt-4">
+      <div *ngFor="let booking of guestBookings">
+        <div *ngIf="['confirmed', 'checked-in'].includes(booking.status)" class="card mb-3">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="mb-0">
+                <i class="fas fa-bed"></i> Room {{booking.roomNumber}} - Booking #{{booking.id}}
+              </h5>
+              <button class="btn btn-warning btn-sm"
+                      (click)="openHelpModal(booking)">
+                <i class="fas fa-question-circle"></i> Request Help
+              </button>
+            </div>
+
+            <h6 class="mb-3"><i class="fas fa-life-ring"></i> Help Requests</h6>
+            
+            <!-- Show all help requests from array -->
+            <div *ngIf="booking.helpRequests && booking.helpRequests.length > 0">
+              <div *ngFor="let request of booking.helpRequests; let i = index"
+                   class="border rounded p-3 mb-2"
+                   [ngClass]="{'bg-light': request.status === 'resolved'}">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div>
+                    <span class="badge badge-lg"
+                          [ngClass]="getHelpStatusBadge(request.status)">
+                      {{request.status | uppercase}}
+                    </span>
+                  </div>
+                  <small class="text-muted">
+                    <i class="fas fa-clock"></i> {{request.requestedAt | date:'medium'}}
+                  </small>
+                </div>
+                
+                <div class="mb-2">
+                  <strong><i class="fas fa-comment"></i> Request:</strong>
+                  <p class="mb-0 mt-1">{{request.description}}</p>
+                </div>
+                
+                <!-- Show assigned staff if available -->
+                <div *ngIf="request.status === 'assigned' && request.assignedStaff"
+                     class="alert alert-info mb-0 mt-2">
+                  <strong><i class="fas fa-user-tie"></i> Assigned Staff:</strong><br>
+                  <div class="mt-1">
+                    <i class="fas fa-user"></i> {{request.assignedStaff.name}}<br>
+                    <i class="fas fa-phone"></i> {{request.assignedStaff.phone | phoneFormat}}
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Show old single help request if exists (backward compatibility) -->
+            <div *ngIf="(!booking.helpRequests || booking.helpRequests.length === 0) && booking.helpRequest && booking.helpRequest.status !== 'none'">
+              <div class="border rounded p-3"
+                   [ngClass]="{'bg-light': booking.helpRequest.status === 'resolved'}">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div>
+                    <span class="badge badge-lg"
+                          [ngClass]="getHelpStatusBadge(booking.helpRequest.status)">
+                      {{booking.helpRequest.status | uppercase}}
+                    </span>
+                  </div>
+                  <small class="text-muted">
+                    <i class="fas fa-clock"></i> {{booking.helpRequest.requestedAt | date:'medium'}}
+                  </small>
+                </div>
+                
+                <div class="mb-2">
+                  <strong><i class="fas fa-comment"></i> Request:</strong>
+                  <p class="mb-0 mt-1">{{booking.helpRequest.description}}</p>
+                </div>
+                
+                <!-- Show assigned staff if available -->
+                <div *ngIf="booking.helpRequest.status === 'assigned' && booking.helpRequest.assignedStaff"
+                     class="alert alert-info mb-0 mt-2">
+                  <strong><i class="fas fa-user-tie"></i> Assigned Staff:</strong><br>
+                  <div class="mt-1">
+                    <i class="fas fa-user"></i> {{booking.helpRequest.assignedStaff.name}}<br>
+                    <i class="fas fa-phone"></i> {{booking.helpRequest.assignedStaff.phone | phoneFormat}}
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div *ngIf="(!booking.helpRequests || booking.helpRequests.length === 0) && (!booking.helpRequest || booking.helpRequest.status === 'none')"
+                 class="text-center text-muted py-3">
+              <i class="fas fa-info-circle"></i> No help requests yet. Click "Request Help" button above to submit a request.
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -303,13 +376,13 @@
       </div>
     </div>
     <div class="col-md-3 mb-4">
-      <div class="stat-card">
+      <div class="stat-card" style="cursor: pointer;" routerLink="/reports">
         <div class="stat-icon bg-warning">
-          <i class="fas fa-dollar-sign"></i>
+          <i class="fas fa-chart-bar"></i>
         </div>
         <div class="stat-content">
-          <h3>₹10.4L</h3>
-          <p>Today's Revenue</p>
+          <h3><i class="fas fa-arrow-right"></i></h3>
+          <p>Monthly Reports</p>
         </div>
       </div>
     </div>
@@ -319,7 +392,12 @@
   <div class="dashboard-card mb-4">
     <div class="card-header-custom">
       <h4><i class="fas fa-users-cog"></i> Staff Members</h4>
-      <span class="badge badge-info">{{allStaff.length}} Staff</span>
+      <div>
+        <span class="badge badge-info mr-2">{{allStaff.length}} Staff</span>
+        <button class="btn btn-sm btn-success" (click)="openCreateStaffModal()">
+          <i class="fas fa-user-plus"></i> Add Staff
+        </button>
+      </div>
     </div>
     <div *ngIf="staffLoading" class="alert alert-info mb-0">
       Loading staff members...
@@ -337,6 +415,7 @@
             <th>Email</th>
             <th>Role</th>
             <th>Phone</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -344,7 +423,18 @@
             <td><strong>{{staff.name}}</strong></td>
             <td>{{staff.email}}</td>
             <td><span class="badge badge-primary">{{staff.role | uppercase}}</span></td>
-            <td>{{staff.phone || 'N/A'}}</td>
+            <td>{{staff.phone | phoneFormat}}</td>
+            <td>
+              <button class="btn btn-sm btn-danger"
+                      (click)="deleteStaff(staff.id, staff.name)"
+                      *ngIf="staff.role !== 'admin'"
+                      title="Delete staff member">
+                <i class="fas fa-trash"></i>
+              </button>
+              <span *ngIf="staff.role === 'admin'" class="text-muted">
+                <i class="fas fa-lock"></i> Protected
+              </span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -355,7 +445,12 @@
   <div class="dashboard-card mb-4">
     <div class="card-header-custom">
       <h4><i class="fas fa-bed"></i> Occupied Rooms</h4>
-      <span class="badge badge-info">{{occupiedRooms.length}} Rooms</span>
+      <div>
+        <span class="badge badge-info mr-2">{{occupiedRooms.length}} Rooms</span>
+        <button class="btn btn-sm btn-warning" (click)="autoExtendOverdueBookings()" title="Auto-extend overdue checkouts">
+          <i class="fas fa-clock"></i> Auto-Extend Overdue
+        </button>
+      </div>
     </div>
     <div *ngIf="occupiedRoomsLoading" class="alert alert-info mb-0">
       Loading occupied rooms...
@@ -386,9 +481,22 @@
               <small class="text-muted">{{room.guestEmail}}</small>
             </td>
             <td>{{room.checkIn | date:'mediumDate'}}</td>
-            <td>{{room.checkOut | date:'mediumDate'}}</td>
+            <td>
+              <span [ngClass]="{'text-danger font-weight-bold': isCheckoutOverdue(room.checkOut)}">
+                {{room.checkOut | date:'mediumDate'}}
+              </span>
+              <span *ngIf="isCheckoutOverdue(room.checkOut)" class="badge badge-danger ml-1">OVERDUE</span>
+              <span *ngIf="isCheckoutExtended(room.originalCheckOut, room.checkOut)" class="badge badge-info ml-1">EXTENDED</span>
+            </td>
             <td><span class="badge" [ngClass]="getStatusClass(room.status)">{{room.status | uppercase}}</span></td>
-            <td><span class="badge" [ngClass]="room.payment === 'paid' ? 'badge-success' : 'badge-warning'">{{room.payment | uppercase}}</span></td>
+            <td>
+              <span class="badge" [ngClass]="room.payment === 'paid' && !needsPayment(room) ? 'badge-success' : 'badge-warning'">
+                {{room.payment | uppercase}}
+              </span>
+              <div *ngIf="needsPayment(room)" class="small text-danger mt-1">
+                Pending: {{getPendingAmount(room) | currencyInr}}
+              </div>
+            </td>
             <td>
               <button *ngIf="room.guest !== 'N/A'"
                       class="btn btn-sm btn-info"
@@ -407,13 +515,17 @@
                       title="Check In">
                 <i class="fas fa-sign-in-alt"></i>
               </button>
-              <button *ngIf="room.status === 'checked-in'"
-                      class="btn btn-sm btn-warning ml-1"
+              <button class="btn btn-sm btn-secondary ml-1"
+                      (click)="openEditCheckoutModal(room)"
+                      title="Edit Checkout Date">
+                <i class="fas fa-calendar-alt"></i>
+              </button>
+              <button class="btn btn-sm btn-warning ml-1"
                       (click)="checkoutBooking(room)"
                       title="Check Out">
                 <i class="fas fa-sign-out-alt"></i>
               </button>
-              <button *ngIf="room.payment === 'pending'"
+              <button *ngIf="needsPayment(room)"
                       class="btn btn-sm btn-primary ml-1"
                       (click)="markPaymentAsPaid(room)"
                       title="Mark as Paid">
@@ -568,7 +680,13 @@
             <td>{{room.price | currencyInr}}</td>
             <td>{{room.capacity}} guests</td>
             <td>
-              <button class="btn btn-sm btn-primary"
+              <button class="btn btn-sm btn-success"
+                      (click)="makeRoomAvailable(room.id)"
+                      title="Mark as Available"
+                      *ngIf="room.status !== 'available'">
+                <i class="fas fa-check-circle"></i>
+              </button>
+              <button class="btn btn-sm btn-primary ml-1"
                       (click)="editRoom(room.id)"
                       title="Edit Room">
                 <i class="fas fa-edit"></i>
@@ -811,6 +929,25 @@
           </div>
         </div>
 
+        <!-- Booking Information (if room is reserved or occupied) -->
+        <div class="mt-3" *ngIf="selectedRoomBooking">
+          <h6><i class="fas fa-calendar-alt"></i> Current Booking Information</h6>
+          <div class="alert alert-info">
+            <div class="row">
+              <div class="col-md-6">
+                <p class="mb-2"><strong>Guest Name:</strong> {{selectedRoomBooking.user?.name || selectedRoomBooking.guestDetails?.name || 'N/A'}}</p>
+                <p class="mb-2"><strong>Guest Email:</strong> {{selectedRoomBooking.user?.email || selectedRoomBooking.guestDetails?.email || 'N/A'}}</p>
+                <p class="mb-0"><strong>Booking Status:</strong> <span class="badge badge-success">{{selectedRoomBooking.status | uppercase}}</span></p>
+              </div>
+              <div class="col-md-6">
+                <p class="mb-2"><strong><i class="fas fa-sign-in-alt"></i> Check-In Date:</strong> {{selectedRoomBooking.checkInDate | date:'medium'}}</p>
+                <p class="mb-2"><strong><i class="fas fa-sign-out-alt"></i> Check-Out Date:</strong> {{selectedRoomBooking.checkOutDate | date:'medium'}}</p>
+                <p class="mb-0"><strong>Payment Status:</strong> <span class="badge" [ngClass]="selectedRoomBooking.paymentStatus === 'paid' ? 'badge-success' : 'badge-warning'">{{selectedRoomBooking.paymentStatus | uppercase}}</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Amenities -->
         <div class="mt-3" *ngIf="selectedRoom.amenities && selectedRoom.amenities.length > 0">
           <h6><i class="fas fa-star"></i> Amenities</h6>
@@ -907,12 +1044,17 @@
             <div class="col-md-4">
               <div class="form-group">
                 <label for="editStatus">Status</label>
-                <input type="text"
-                       id="editStatus"
-                       class="form-control"
-                       [(ngModel)]="selectedRoomForEdit.status"
-                       name="status"
-                       placeholder="e.g., available, reserved, maintenance">
+                <select id="editStatus"
+                        class="form-control"
+                        [(ngModel)]="selectedRoomForEdit.status"
+                        (ngModelChange)="onStatusChange($event)"
+                        name="status">
+                  <option value="available">Available</option>
+                  <option value="reserved">Reserved</option>
+                  <option value="occupied">Occupied</option>
+                  <option value="maintenance">Maintenance</option>
+                  <option value="cleaning">Cleaning</option>
+                </select>
               </div>
             </div>
           </div>
@@ -997,6 +1139,146 @@
   </div>
 </div>
 <div class="modal-backdrop fade show" *ngIf="showEditRoomModal"></div>
+<!-- Create Booking Modal -->
+<div class="modal" [style.display]="showCreateBookingModal ? 'block' : 'none'" *ngIf="showCreateBookingModal">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">
+          <i class="fas fa-calendar-plus"></i> Create Reservation for Room {{newBooking.roomNumber}}
+        </h5>
+        <button type="button" class="close text-white" (click)="closeCreateBookingModal()">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <div class="alert alert-info">
+          <i class="fas fa-info-circle"></i> A new guest account will be created with the guest name as the password. The password will be displayed after booking creation.
+        </div>
+
+        <form>
+          <h6 class="mb-3"><i class="fas fa-user"></i> Guest Information</h6>
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="guestName">Guest Name <span class="text-danger">*</span></label>
+                <input type="text"
+                       id="guestName"
+                       class="form-control"
+                       [(ngModel)]="newBooking.guestName"
+                       name="guestName"
+                       placeholder="Enter guest full name"
+                       required>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="guestEmail">Email Address <span class="text-danger">*</span></label>
+                <input type="email"
+                       id="guestEmail"
+                       class="form-control"
+                       [(ngModel)]="newBooking.guestEmail"
+                       name="guestEmail"
+                       placeholder="guest@example.com"
+                       required>
+                <small class="form-text text-muted">Login credentials will be sent to this email</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="guestPhone">Phone Number <span class="text-danger">*</span></label>
+                <input type="tel"
+                       id="guestPhone"
+                       class="form-control"
+                       [(ngModel)]="newBooking.guestPhone"
+                       name="guestPhone"
+                       placeholder="+91-1234567890"
+                       required>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="guestAadhaar">Aadhaar Number <span class="text-danger">*</span></label>
+                <input type="text"
+                       id="guestAadhaar"
+                       class="form-control"
+                       [(ngModel)]="newBooking.guestAadhaar"
+                       name="guestAadhaar"
+                       placeholder="1234-5678-9012"
+                       maxlength="14"
+                       required>
+                <small class="form-text text-muted">12-digit Aadhaar number</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="numberOfGuests">Number of Guests</label>
+                <input type="number"
+                       id="numberOfGuests"
+                       class="form-control"
+                       [(ngModel)]="newBooking.numberOfGuests"
+                       name="numberOfGuests"
+                       min="1"
+                       max="10">
+              </div>
+            </div>
+          </div>
+
+          <h6 class="mb-3 mt-4"><i class="fas fa-calendar"></i> Booking Dates</h6>
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="checkInDate">Check-In Date <span class="text-danger">*</span></label>
+                <input type="date"
+                       id="checkInDate"
+                       class="form-control"
+                       [(ngModel)]="newBooking.checkInDate"
+                       name="checkInDate"
+                       required>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="checkOutDate">Check-Out Date <span class="text-danger">*</span></label>
+                <input type="date"
+                       id="checkOutDate"
+                       class="form-control"
+                       [(ngModel)]="newBooking.checkOutDate"
+                       name="checkOutDate"
+                       required>
+              </div>
+            </div>
+          </div>
+
+          <div class="alert alert-warning mt-3">
+            <i class="fas fa-exclamation-triangle"></i> <strong>Note:</strong> The guest will receive an email with:
+            <ul class="mb-0 mt-2">
+              <li>Login credentials (email and auto-generated password)</li>
+              <li>Booking confirmation details</li>
+              <li>Check-in and check-out dates</li>
+            </ul>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeCreateBookingModal()">
+          <i class="fas fa-times"></i> Cancel
+        </button>
+        <button type="button" class="btn btn-primary" (click)="createBookingWithGuest()">
+          <i class="fas fa-check"></i> Create Booking & Send Credentials
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showCreateBookingModal"></div>
+
 
 <!-- Booking Details Modal -->
 <div class="modal" [style.display]="showBookingDetailsModal ? 'block' : 'none'" *ngIf="showBookingDetailsModal && selectedBooking">
@@ -1093,7 +1375,18 @@
               </tr>
               <tr>
                 <td style="width: 30%;"><strong>Check-Out Date:</strong></td>
-                <td style="width: 70%;">{{selectedBooking.checkOutDate | date:'fullDate'}}</td>
+                <td style="width: 70%;">
+                  <span [ngClass]="{'text-danger font-weight-bold': isCheckoutOverdue(selectedBooking.checkOutDate)}">
+                    {{selectedBooking.checkOutDate | date:'fullDate'}}
+                  </span>
+                  <span *ngIf="isCheckoutOverdue(selectedBooking.checkOutDate)" class="badge badge-danger ml-2">OVERDUE</span>
+                  <span *ngIf="isCheckoutExtended(selectedBooking.originalCheckOutDate || selectedBooking.checkOutDate, selectedBooking.checkOutDate)"
+                        class="badge badge-info ml-2">EXTENDED</span>
+                </td>
+              </tr>
+              <tr *ngIf="selectedBooking.originalCheckOutDate && selectedBooking.originalCheckOutDate !== selectedBooking.checkOutDate">
+                <td style="width: 30%;"><strong>Original Check-Out:</strong></td>
+                <td style="width: 70%;" class="text-muted">{{selectedBooking.originalCheckOutDate | date:'fullDate'}}</td>
               </tr>
               <tr>
                 <td style="width: 30%;"><strong>Number of Guests:</strong></td>
@@ -1115,9 +1408,21 @@
           <div class="col-md-12">
             <h6><i class="fas fa-money-bill-wave"></i> Payment Information</h6>
             <table class="table table-sm table-bordered">
+              <tr *ngIf="selectedBooking.originalPrice && selectedBooking.originalPrice !== selectedBooking.totalPrice">
+                <td style="width: 30%;"><strong>Original Amount:</strong></td>
+                <td style="width: 70%;" class="text-muted">{{selectedBooking.originalPrice | currencyInr}}</td>
+              </tr>
               <tr>
                 <td style="width: 30%;"><strong>Total Amount:</strong></td>
-                <td style="width: 70%;"><strong class="text-success">{{selectedBooking.totalPrice | currencyInr}}</strong></td>
+                <td style="width: 70%;"><strong class="text-primary">{{selectedBooking.totalPrice | currencyInr}}</strong></td>
+              </tr>
+              <tr *ngIf="selectedBooking.paidAmount > 0">
+                <td style="width: 30%;"><strong>Paid Amount:</strong></td>
+                <td style="width: 70%;"><strong class="text-success">{{selectedBooking.paidAmount | currencyInr}}</strong></td>
+              </tr>
+              <tr *ngIf="getPendingAmount(selectedBooking) > 0">
+                <td style="width: 30%;"><strong>Pending Amount:</strong></td>
+                <td style="width: 70%;"><strong class="text-danger">{{getPendingAmount(selectedBooking) | currencyInr}}</strong></td>
               </tr>
               <tr>
                 <td style="width: 30%;"><strong>Payment Status:</strong></td>
@@ -1186,3 +1491,159 @@
   </div>
 </div>
 <div class="modal-backdrop fade show" *ngIf="showBookingDetailsModal"></div>
+
+<!-- Edit Checkout Date Modal -->
+<div class="modal" [style.display]="showEditCheckoutModal ? 'block' : 'none'" *ngIf="showEditCheckoutModal && selectedBookingForEdit">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title">
+          <i class="fas fa-calendar-alt"></i> Edit Checkout Date - Room {{selectedBookingForEdit.roomNumber}}
+        </h5>
+        <button type="button" class="close text-white" (click)="closeEditCheckoutModal()">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info">
+          <i class="fas fa-info-circle"></i> Extending the checkout date will recalculate the total price based on the number of nights.
+        </div>
+
+        <div class="mb-3">
+          <p><strong>Guest:</strong> {{selectedBookingForEdit.guest}}</p>
+          <p><strong>Current Check-In:</strong> {{selectedBookingForEdit.checkIn | date:'mediumDate'}}</p>
+          <p><strong>Current Check-Out:</strong> {{selectedBookingForEdit.checkOut | date:'mediumDate'}}</p>
+        </div>
+
+        <div class="form-group">
+          <label for="newCheckoutDate">New Checkout Date <span class="text-danger">*</span></label>
+          <input type="date"
+                 id="newCheckoutDate"
+                 class="form-control"
+                 [(ngModel)]="newCheckoutDate"
+                 name="newCheckoutDate"
+                 required>
+          <small class="form-text text-muted">
+            Select a date after the current checkout date
+          </small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeEditCheckoutModal()">
+          <i class="fas fa-times"></i> Cancel
+        </button>
+        <button type="button" 
+                class="btn btn-primary" 
+                (click)="saveNewCheckoutDate()"
+                [disabled]="editingCheckout || !newCheckoutDate">
+          <span *ngIf="editingCheckout" class="spinner-border spinner-border-sm mr-1"></span>
+          <i *ngIf="!editingCheckout" class="fas fa-save"></i> Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Staff Modal -->
+<div class="modal" [style.display]="showCreateStaffModal ? 'block' : 'none'" *ngIf="showCreateStaffModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title">
+          <i class="fas fa-user-plus"></i> Create New Staff Member
+        </h5>
+        <button type="button" class="close text-white" (click)="closeCreateStaffModal()">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <form>
+          <div class="form-group">
+            <label for="staffName">Name <span class="text-danger">*</span></label>
+            <input type="text"
+                   id="staffName"
+                   class="form-control"
+                   [(ngModel)]="newStaff.name"
+                   name="staffName"
+                   placeholder="Enter full name"
+                   required>
+          </div>
+
+          <div class="form-group">
+            <label for="staffEmail">Email <span class="text-danger">*</span></label>
+            <input type="email"
+                   id="staffEmail"
+                   class="form-control"
+                   [(ngModel)]="newStaff.email"
+                   name="staffEmail"
+                   placeholder="Enter email address"
+                   required>
+          </div>
+
+          <div class="form-group">
+            <label for="staffPassword">Password <span class="text-danger">*</span></label>
+            <input type="password"
+                   id="staffPassword"
+                   class="form-control"
+                   [(ngModel)]="newStaff.password"
+                   name="staffPassword"
+                   placeholder="Enter password (min 6 characters)"
+                   required>
+            <small class="form-text text-muted">
+              Password must be at least 6 characters long
+            </small>
+          </div>
+
+          <div class="form-group">
+            <label for="staffRole">Role <span class="text-danger">*</span></label>
+            <select id="staffRole"
+                    class="form-control"
+                    [(ngModel)]="newStaff.role"
+                    name="staffRole"
+                    required>
+              <option value="staff">Staff</option>
+              <option value="manager">Manager</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="staffPhone">Phone</label>
+            <input type="tel"
+                   id="staffPhone"
+                   class="form-control"
+                   [(ngModel)]="newStaff.phone"
+                   name="staffPhone"
+                   placeholder="+91-9012345678">
+          </div>
+
+          <div class="form-group">
+            <label for="staffGender">Gender</label>
+            <select id="staffGender"
+                    class="form-control"
+                    [(ngModel)]="newStaff.gender"
+                    name="staffGender">
+              <option value="">Select gender</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeCreateStaffModal()">
+          <i class="fas fa-times"></i> Cancel
+        </button>
+        <button type="button" 
+                class="btn btn-success" 
+                (click)="createStaff()"
+                [disabled]="creatingStaff || !newStaff.name || !newStaff.email || !newStaff.password || !newStaff.role">
+          <span *ngIf="creatingStaff" class="spinner-border spinner-border-sm mr-1"></span>
+          <i *ngIf="!creatingStaff" class="fas fa-user-plus"></i> Create Staff
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showCreateStaffModal"></div>
+<div class="modal-backdrop fade show" *ngIf="showEditCheckoutModal"></div>

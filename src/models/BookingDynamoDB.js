@@ -8,8 +8,11 @@ class Booking {
     this.roomId = data.roomId;
     this.checkInDate = data.checkInDate;
     this.checkOutDate = data.checkOutDate;
+    this.originalCheckOutDate = data.originalCheckOutDate || data.checkOutDate;
     this.numberOfGuests = data.numberOfGuests || 1;
     this.totalPrice = data.totalPrice;
+    this.originalPrice = data.originalPrice || data.totalPrice;
+    this.paidAmount = data.paidAmount || 0;
     this.status = data.status || 'pending';
     this.paymentStatus = data.paymentStatus || 'pending';
     this.paymentMethod = data.paymentMethod;
@@ -59,8 +62,11 @@ class Booking {
         roomId: this.roomId,
         checkInDate: this.checkInDate,
         checkOutDate: this.checkOutDate,
+        originalCheckOutDate: this.originalCheckOutDate,
         numberOfGuests: this.numberOfGuests,
         totalPrice: this.totalPrice,
+        originalPrice: this.originalPrice,
+        paidAmount: this.paidAmount,
         status: this.status,
         paymentStatus: this.paymentStatus,
         paymentMethod: this.paymentMethod,

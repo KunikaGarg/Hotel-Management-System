@@ -16,15 +16,57 @@ exports.getBookings = async (req, res, next) => {
       bookings = await Booking.findAll();
     }
 
-    // Populate user and room details
+    // Populate user, room, and assigned staff details
     const populatedBookings = await Promise.all(
       bookings.map(async (booking) => {
         const user = await User.findById(booking.userId);
         const room = await Room.findById(booking.roomId);
+        
+        // Populate assigned staff for single help request (backward compatibility)
+        let helpRequest = booking.helpRequest;
+        if (helpRequest && helpRequest.assignedTo) {
+          const assignedStaff = await User.findById(helpRequest.assignedTo);
+          helpRequest = {
+            ...helpRequest,
+            assignedStaff: assignedStaff ? {
+              id: assignedStaff.id,
+              name: assignedStaff.name,
+              email: assignedStaff.email,
+              phone: assignedStaff.phone,
+              role: assignedStaff.role
+            } : null
+          };
+        }
+        
+        // Populate assigned staff for all help requests in array
+        let helpRequests = booking.helpRequests || [];
+        if (helpRequests.length > 0) {
+          helpRequests = await Promise.all(
+            helpRequests.map(async (request) => {
+              if (request.assignedTo) {
+                const assignedStaff = await User.findById(request.assignedTo);
+                return {
+                  ...request,
+                  assignedStaff: assignedStaff ? {
+                    id: assignedStaff.id,
+                    name: assignedStaff.name,
+                    email: assignedStaff.email,
+                    phone: assignedStaff.phone,
+                    role: assignedStaff.role
+                  } : null
+                };
+              }
+              return request;
+            })
+          );
+        }
+        
         return {
           ...booking,
           user: user ? { id: user.id, name: user.name, email: user.email } : null,
-          room: room ? { id: room.id, roomNumber: room.roomNumber, roomType: room.roomType, price: room.price } : null
+          room: room ? { id: room.id, roomNumber: room.roomNumber, roomType: room.roomType, price: room.price } : null,
+          helpRequest: helpRequest,
+          helpRequests: helpRequests
         };
       })
     );
@@ -185,6 +227,9 @@ exports.createBooking = async (req, res, next) => {
     const checkOutDate = new Date(req.body.checkOutDate);
     const days = Math.ceil((checkOutDate - checkInDate) / (1000 * 60 * 60 * 24));
     req.body.totalPrice = days * room.price;
+    req.body.originalPrice = days * room.price;
+    req.body.originalCheckOutDate = req.body.checkOutDate;
+    req.body.paidAmount = 0;
 
     const booking = new Booking(req.body);
     await booking.save();
@@ -382,12 +427,20 @@ exports.checkOut = async (req, res, next) => {
       });
     }
 
-    const updatedBooking = await Booking.update(req.params.id, { status: 'checked-out' });
+    // Store roomId before updating booking
+    const roomId = booking.roomId;
 
-    // Update room status to available
-    const room = await Room.findById(booking.roomId);
+    // Update booking status to checked-out and mark payment as paid
+    const updatedBooking = await Booking.update(req.params.id, {
+      status: 'checked-out',
+      paymentStatus: 'paid',
+      paidAmount: booking.totalPrice // Set paid amount to total price
+    });
+
+    // Update room status to cleaning instead of available
+    const room = await Room.findById(roomId);
     if (room) {
-      await Room.update(room.id, { status: 'available' });
+      await Room.update(room.id, { status: 'cleaning' });
     }
 
     res.status(200).json({
@@ -400,6 +453,7 @@ exports.checkOut = async (req, res, next) => {
       message: error.message
     });
   }
+};
 
 // @desc    Mark payment as paid
 // @route   PUT /api/bookings/:id/payment/paid
@@ -415,8 +469,9 @@ exports.markAsPaid = async (req, res, next) => {
       });
     }
 
-    const updatedBooking = await Booking.update(req.params.id, { 
+    const updatedBooking = await Booking.update(req.params.id, {
       paymentStatus: 'paid',
+      paidAmount: booking.totalPrice,
       paidAt: new Date().toISOString()
     });
 
@@ -431,7 +486,6 @@ exports.markAsPaid = async (req, res, next) => {
       message: error.message
     });
   }
-};
 };
 
 // @desc    Submit help request for booking
@@ -464,13 +518,40 @@ exports.submitHelpRequest = async (req, res, next) => {
       });
     }
 
-    const helpRequest = {
+    // Get existing help requests or initialize empty array
+    const helpRequests = booking.helpRequests || [];
+    
+    console.log('=== SUBMIT HELP REQUEST DEBUG ===');
+    console.log('Booking ID:', req.params.id);
+    console.log('Existing helpRequests:', JSON.stringify(helpRequests, null, 2));
+    console.log('Number of existing requests:', helpRequests.length);
+    
+    // Create new help request with unique ID
+    const newHelpRequest = {
+      id: Date.now().toString(), // Simple unique ID based on timestamp
       description: req.body.description,
       status: 'pending',
-      requestedAt: new Date().toISOString()
+      requestedAt: new Date().toISOString(),
+      assignedTo: null,
+      assignedStaff: null
     };
+    
+    console.log('New help request:', JSON.stringify(newHelpRequest, null, 2));
+    
+    // Add new request to the array
+    helpRequests.push(newHelpRequest);
+    
+    console.log('Updated helpRequests array:', JSON.stringify(helpRequests, null, 2));
+    console.log('Total requests after push:', helpRequests.length);
 
-    const updatedBooking = await Booking.update(req.params.id, { helpRequest });
+    const updatedBooking = await Booking.update(req.params.id, {
+      helpRequests: helpRequests,
+      // Keep old helpRequest for backward compatibility
+      helpRequest: newHelpRequest
+    });
+    
+    console.log('Updated booking helpRequests:', JSON.stringify(updatedBooking.helpRequests, null, 2));
+    console.log('=== END DEBUG ===');
 
     res.status(200).json({
       success: true,
@@ -704,5 +785,428 @@ exports.getAssignedHelpRequests = async (req, res, next) => {
     });
   }
 };
+
+// @desc    Create booking with new guest user
+// @route   POST /api/bookings/create-with-guest
+// @access  Private (Manager/Admin)
+exports.createBookingWithGuest = async (req, res, next) => {
+  try {
+    console.log('📝 Creating booking with guest - Request body:', req.body);
+    
+    const {
+      roomId,
+      guestName,
+      guestEmail,
+      guestPhone,
+      guestAadhaar,
+      checkInDate,
+      checkOutDate,
+      numberOfGuests
+    } = req.body;
+
+    // Validate required fields
+    if (!roomId || !guestName || !guestEmail || !guestPhone || !guestAadhaar || !checkInDate || !checkOutDate) {
+      console.error('❌ Missing required fields');
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide all required fields: roomId, guestName, guestEmail, guestPhone, guestAadhaar, checkInDate, checkOutDate'
+      });
+    }
+
+    console.log(`🔍 Looking for room: ${roomId}`);
+    // Check if room exists and is available
+    const room = await Room.findById(roomId);
+    if (!room) {
+      console.error(`❌ Room not found: ${roomId}`);
+      return res.status(404).json({
+        success: false,
+        message: 'Room not found'
+      });
+    }
+    console.log(`✅ Room found: ${room.roomNumber}`);
+
+    console.log(`🔍 Checking if user exists: ${guestEmail}`);
+    // Check if user already exists
+    let user = await User.findByEmail(guestEmail);
+    let generatedPassword = null;
+    
+    if (!user) {
+      console.log('👤 Creating new user account...');
+      // Use guest name as password
+      generatedPassword = guestName;
+      console.log('🔐 Password set to guest name');
+      
+      // Create new user account
+      user = new User({
+        name: guestName,
+        email: guestEmail,
+        password: generatedPassword, // Will be hashed by the model
+        role: 'guest',
+        phone: guestPhone,
+        proofDetail: guestAadhaar
+      });
+      
+      await user.save();
+      console.log(`✅ Created new user account for: ${guestEmail}`);
+    } else {
+      console.log(`ℹ️  User already exists: ${guestEmail}`);
+    }
+
+    console.log('📅 Creating booking...');
+    // Create booking
+    const booking = new Booking({
+      userId: user.id,
+      roomId: roomId,
+      checkInDate: checkInDate,
+      checkOutDate: checkOutDate,
+      numberOfGuests: numberOfGuests || 1,
+      status: 'confirmed',
+      paymentStatus: 'pending',
+      guestDetails: {
+        name: guestName,
+        email: guestEmail,
+        phone: guestPhone
+      }
+    });
+
+    // Calculate total price
+    const checkIn = new Date(checkInDate);
+    const checkOut = new Date(checkOutDate);
+    const nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
+    booking.totalPrice = room.price * nights;
+    console.log(`💰 Total price calculated: ${booking.totalPrice} (${nights} nights)`);
+
+    await booking.save();
+    console.log('✅ Booking saved');
+
+    console.log('🏠 Updating room status to reserved...');
+    // Update room status to reserved
+    await Room.update(roomId, { status: 'reserved' });
+    console.log('✅ Room status updated');
+
+    // Populate response
+    const populatedBooking = {
+      ...booking,
+      user: { id: user.id, name: user.name, email: user.email, phone: user.phone },
+      room: { id: room.id, roomNumber: room.roomNumber, roomType: room.roomType, price: room.price }
+    };
+
+    console.log('✅ Booking creation complete!');
+    res.status(201).json({
+      success: true,
+      message: generatedPassword
+        ? 'Booking created successfully. Password generated for guest account.'
+        : 'Booking created for existing user',
+      data: populatedBooking,
+      generatedPassword: generatedPassword,
+      newUserCreated: !!generatedPassword
+    });
+  } catch (error) {
+    console.error('❌ Error creating booking with guest:', error);
+    console.error('Error stack:', error.stack);
+    res.status(400).json({
+      success: false,
+      message: `Failed to create booking: ${error.message}`
+    });
+  }
+};
+
+
+// @desc    Extend checkout date and update price
+// @route   PUT /api/bookings/:id/extend-checkout
+// @access  Private (Manager/Admin)
+exports.extendCheckout = async (req, res, next) => {
+  try {
+    const { newCheckOutDate } = req.body;
+    
+    console.log('=== EXTEND CHECKOUT REQUEST ===');
+    console.log('Booking ID:', req.params.id);
+    console.log('New checkout date requested:', newCheckOutDate);
+    
+    if (!newCheckOutDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'New checkout date is required'
+      });
+    }
+
+    const booking = await Booking.findById(req.params.id);
+
+    if (!booking) {
+      console.log('❌ Booking not found');
+      return res.status(404).json({
+        success: false,
+        message: 'Booking not found'
+      });
+    }
+
+    console.log('✅ Booking found:', {
+      id: booking.id,
+      roomId: booking.roomId,
+      status: booking.status,
+      currentCheckIn: booking.checkInDate,
+      currentCheckOut: booking.checkOutDate
+    });
+
+    if (booking.status !== 'checked-in' && booking.status !== 'confirmed') {
+      console.log('❌ Invalid booking status:', booking.status);
+      return res.status(400).json({
+        success: false,
+        message: 'Can only extend checkout for confirmed or checked-in bookings'
+      });
+    }
+
+    // Validate new checkout date is after current checkout date
+    const currentCheckOut = new Date(booking.checkOutDate);
+    const newCheckOut = new Date(newCheckOutDate);
+    
+    console.log('Date comparison:', {
+      currentCheckOut: currentCheckOut.toISOString(),
+      newCheckOut: newCheckOut.toISOString(),
+      isAfter: newCheckOut > currentCheckOut
+    });
+    
+    if (newCheckOut <= currentCheckOut) {
+      console.log('❌ New checkout date is not after current checkout date');
+      return res.status(400).json({
+        success: false,
+        message: 'New checkout date must be after the current checkout date'
+      });
+    }
+
+    // Check for future bookings in the same room
+    console.log('🔍 Checking for conflicting bookings...');
+    const allBookings = await Booking.findAll();
+    console.log('Total bookings in system:', allBookings.length);
+    
+    // Filter for potential conflicts
+    // IMPORTANT: Only check bookings that:
+    // 1. Are for the same room
+    // 2. Are not the current booking
+    // 3. Have active status (confirmed, pending, or checked-in)
+    // 4. Check in on or after the new checkout date
+    const sameRoomBookings = allBookings.filter(b =>
+      b.roomId === booking.roomId && b.id !== booking.id
+    );
+    console.log('Same room bookings (excluding current):', sameRoomBookings.length);
+    
+    const activeBookings = sameRoomBookings.filter(b =>
+      b.status === 'confirmed' || b.status === 'pending' || b.status === 'checked-in'
+    );
+    console.log('Active bookings in same room:', activeBookings.length);
+    
+    const potentialConflicts = activeBookings.filter(b => {
+      const otherCheckIn = new Date(b.checkInDate);
+      const otherCheckOut = new Date(b.checkOutDate);
+      
+      // Only consider bookings that check in on or after the new checkout date
+      // This allows same-day turnover (checkout at 11 AM, check-in at 2 PM)
+      const checksInAfterNewCheckout = otherCheckIn >= newCheckOut;
+      
+      console.log(`  Booking ${b.id.substring(0, 8)}:`, {
+        checkIn: b.checkInDate,
+        checkOut: b.checkOutDate,
+        status: b.status,
+        checksInAfterNewCheckout
+      });
+      
+      return checksInAfterNewCheckout;
+    });
+
+    console.log('Potential conflicts after filtering:', potentialConflicts.length);
+
+    // Check if new checkout would conflict with any future booking
+    // Allow checkout on same day as next check-in (same-day turnover)
+    const futureBooking = potentialConflicts.find(b => {
+      const futureCheckInDate = new Date(b.checkInDate);
+      const newCheckOutDateObj = new Date(newCheckOut);
+      
+      // Only conflict if new checkout is AFTER the future check-in
+      // Same day is allowed (checkout 11 AM, check-in 2 PM)
+      const wouldConflict = newCheckOutDateObj > futureCheckInDate;
+      
+      console.log(`  Checking conflict with ${b.id.substring(0, 8)}:`, {
+        futureCheckIn: futureCheckInDate.toISOString().split('T')[0],
+        newCheckOut: newCheckOutDateObj.toISOString().split('T')[0],
+        wouldConflict
+      });
+      
+      return wouldConflict;
+    });
+
+    if (futureBooking) {
+      console.log('CONFLICT DETECTED with booking:', futureBooking.id);
+      
+      return res.status(400).json({
+        success: false,
+        message: `Cannot extend checkout beyond ${new Date(futureBooking.checkInDate).toLocaleDateString()}. Room has a future booking starting on that date.`
+      });
+    }
+    
+    console.log('NO CONFLICTS - Proceeding with extension');
+    console.log('=== END DEBUG ===');
+
+    // Get room details for price calculation
+    const room = await Room.findById(booking.roomId);
+    if (!room) {
+      return res.status(404).json({
+        success: false,
+        message: 'Room not found'
+      });
+    }
+
+    // Calculate new total price
+    const checkInDate = new Date(booking.checkInDate);
+    const days = Math.ceil((newCheckOut - checkInDate) / (1000 * 60 * 60 * 24));
+    const newTotalPrice = days * room.price;
+
+    // Determine payment status
+    const paidAmount = booking.paidAmount || 0;
+    const newPaymentStatus = paidAmount >= newTotalPrice ? 'paid' : 'pending';
+
+    // Update booking
+    const updatedBooking = await Booking.update(req.params.id, {
+      checkOutDate: newCheckOutDate,
+      totalPrice: newTotalPrice,
+      paymentStatus: newPaymentStatus
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Checkout date extended successfully',
+      data: updatedBooking
+    });
+  } catch (error) {
+    console.error('Error extending checkout:', error);
+    res.status(400).json({
+      success: false,
+      message: error.message || 'Failed to extend checkout date'
+    });
+  }
+};
+
+// @desc    Auto-extend checkout if guest hasn't checked out by checkout time
+// @route   POST /api/bookings/auto-extend-overdue
+// @access  Private (System/Manager/Admin)
+exports.autoExtendOverdue = async (req, res, next) => {
+  try {
+    const allBookings = await Booking.findAll();
+    const now = new Date();
+    const checkoutTime = 11; // 11 AM checkout time
+    
+    // Set current time to checkout time for comparison
+    const todayCheckoutTime = new Date(now);
+    todayCheckoutTime.setHours(checkoutTime, 0, 0, 0);
+    
+    const extendedBookings = [];
+    
+    for (const booking of allBookings) {
+      // Only process checked-in bookings
+      if (booking.status !== 'checked-in') {
+        continue;
+      }
+      
+      const checkOutDate = new Date(booking.checkOutDate);
+      checkOutDate.setHours(checkoutTime, 0, 0, 0);
+      
+      // If checkout date has passed and guest is still checked in
+      if (now > checkOutDate) {
+        // Get room details for price calculation
+        const room = await Room.findById(booking.roomId);
+        if (!room) {
+          continue;
+        }
+        
+        // Extend checkout by 1 day
+        const newCheckOutDate = new Date(booking.checkOutDate);
+        newCheckOutDate.setDate(newCheckOutDate.getDate() + 1);
+        
+        // Calculate new total price
+        const checkInDate = new Date(booking.checkInDate);
+        const days = Math.ceil((newCheckOutDate - checkInDate) / (1000 * 60 * 60 * 24));
+        const newTotalPrice = days * room.price;
+        
+        // Determine payment status
+        const paidAmount = booking.paidAmount || 0;
+        const newPaymentStatus = paidAmount >= newTotalPrice ? 'paid' : 'pending';
+        
+        // Update booking
+        const updatedBooking = await Booking.update(booking.id, {
+          checkOutDate: newCheckOutDate.toISOString().split('T')[0],
+          totalPrice: newTotalPrice,
+          paymentStatus: newPaymentStatus
+        });
+        
+        extendedBookings.push({
+          bookingId: booking.id,
+          roomNumber: room.roomNumber,
+          oldCheckOut: booking.checkOutDate,
+          newCheckOut: newCheckOutDate.toISOString().split('T')[0],
+          additionalCharge: room.price
+        });
+      }
+    }
+    
+    res.status(200).json({
+      success: true,
+      message: `Auto-extended ${extendedBookings.length} overdue bookings`,
+      data: extendedBookings
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+
+// @desc    Migrate existing bookings to add payment tracking fields
+// @route   POST /api/bookings/migrate-payment-fields
+// @access  Private (Admin)
+exports.migratePaymentFields = async (req, res, next) => {
+  try {
+    const allBookings = await Booking.findAll();
+    const updated = [];
+    
+    for (const booking of allBookings) {
+      const needsUpdate = !booking.originalPrice || !booking.hasOwnProperty('paidAmount') || !booking.originalCheckOutDate;
+      
+      if (needsUpdate) {
+        const updateData = {};
+        
+        // Set original price if missing
+        if (!booking.originalPrice) {
+          updateData.originalPrice = booking.totalPrice;
+        }
+        
+        // Set original checkout date if missing
+        if (!booking.originalCheckOutDate) {
+          updateData.originalCheckOutDate = booking.checkOutDate;
+        }
+        
+        // Set paid amount based on payment status
+        if (!booking.hasOwnProperty('paidAmount')) {
+          updateData.paidAmount = booking.paymentStatus === 'paid' ? booking.totalPrice : 0;
+        }
+        
+        await Booking.update(booking.id, updateData);
+        updated.push(booking.id);
+      }
+    }
+    
+    res.status(200).json({
+      success: true,
+      message: `Migrated ${updated.length} bookings`,
+      data: updated
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
 
 // Made with Bob

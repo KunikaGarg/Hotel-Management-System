@@ -173,4 +173,102 @@ exports.getAvailableRooms = async (req, res, next) => {
   }
 };
 
+// @desc    Check room availability for specific dates
+// @route   GET /api/rooms/check-availability
+// @access  Public
+exports.checkAvailability = async (req, res, next) => {
+  try {
+    const { checkInDate, checkOutDate, roomType } = req.query;
+    const Booking = require('../models/BookingDynamoDB');
+    
+    // Get all rooms
+    let rooms = await Room.findAll();
+    
+    // Filter by room type if provided
+    if (roomType) {
+      rooms = rooms.filter(room => room.roomType.toLowerCase() === roomType.toLowerCase());
+    }
+    
+    // If no dates provided, return current status
+    if (!checkInDate || !checkOutDate) {
+      return res.status(200).json({
+        success: true,
+        count: rooms.length,
+        data: rooms.map(room => ({
+          ...room,
+          availableForDates: null
+        }))
+      });
+    }
+    
+    // Check availability for each room
+    const roomsWithAvailability = await Promise.all(
+      rooms.map(async (room) => {
+        const hasOverlap = await Booking.checkOverlap(
+          room.id,
+          checkInDate,
+          checkOutDate
+        );
+        
+        return {
+          ...room,
+          availableForDates: !hasOverlap,
+          requestedCheckIn: checkInDate,
+          requestedCheckOut: checkOutDate
+        };
+      })
+    );
+    
+    res.status(200).json({
+      success: true,
+      count: roomsWithAvailability.length,
+      data: roomsWithAvailability,
+      filters: {
+        checkInDate,
+        checkOutDate,
+        roomType: roomType || 'all'
+      }
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+// @desc    Get reserved dates for a specific room
+// @route   GET /api/rooms/:id/reserved-dates
+// @access  Public
+exports.getReservedDates = async (req, res, next) => {
+  try {
+    const Booking = require('../models/BookingDynamoDB');
+    const roomId = req.params.id;
+    
+    // Get all bookings for this room
+    const allBookings = await Booking.findAll();
+    const roomBookings = allBookings.filter(
+      booking => booking.roomId === roomId &&
+      ['pending', 'confirmed', 'checked-in'].includes(booking.status)
+    );
+    
+    // Extract date ranges
+    const reservedRanges = roomBookings.map(booking => ({
+      checkInDate: booking.checkInDate,
+      checkOutDate: booking.checkOutDate,
+      status: booking.status
+    }));
+    
+    res.status(200).json({
+      success: true,
+      data: reservedRanges
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
 // Made with Bob

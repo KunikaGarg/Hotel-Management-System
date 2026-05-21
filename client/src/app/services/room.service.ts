@@ -32,6 +32,18 @@ export class RoomService {
     return this.http.get<any>(`${this.apiUrl}/available`);
   }
 
+  checkAvailability(checkInDate?: string, checkOutDate?: string, roomType?: string): Observable<any> {
+    let params = new HttpParams();
+    if (checkInDate) params = params.set('checkInDate', checkInDate);
+    if (checkOutDate) params = params.set('checkOutDate', checkOutDate);
+    if (roomType) params = params.set('roomType', roomType);
+    return this.http.get<any>(`${this.apiUrl}/check-availability`, { params });
+  }
+
+  getReservedDates(roomId: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/${roomId}/reserved-dates`);
+  }
+
   createRoom(room: Room): Observable<any> {
     return this.http.post<any>(this.apiUrl, room);
   }
