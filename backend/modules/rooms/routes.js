@@ -10,7 +10,9 @@ const {
   createRoom,
   updateRoom,
   deleteRoom,
-  getAvailableRooms
+  getAvailableRooms,
+  checkAvailability,
+  getReservedDates
 } = require('../../../src/controllers/roomControllerDynamoDB');
 
 const router = express.Router();
@@ -21,11 +23,14 @@ router.route('/')
   .post(protect, authorize('admin', 'manager'), createRoom);
 
 router.get('/available', getAvailableRooms);
+router.get('/check-availability', checkAvailability);
 
 router.route('/:id')
   .get(getRoom)
   .put(protect, authorize('admin', 'manager'), updateRoom)
   .delete(protect, authorize('admin', 'manager'), deleteRoom);
+
+router.get('/:id/reserved-dates', getReservedDates);
 
 module.exports = router;
 

@@ -12,7 +12,11 @@ const {
   getHelpRequests,
   assignHelpRequest,
   resolveHelpRequest,
-  getAssignedHelpRequests
+  getAssignedHelpRequests,
+  createBookingWithGuest,
+  extendCheckout,
+  autoExtendOverdue,
+  migratePaymentFields
 } = require('../controllers/bookingControllerDynamoDB');
 
 const router = express.Router();
@@ -22,6 +26,10 @@ const { protect, optionalProtect, authorize } = require('../middleware/auth');
 router.route('/')
   .get(protect, getBookings)
   .post(optionalProtect, createBooking);
+
+// Create booking with new guest user
+router.route('/create-with-guest')
+  .post(protect, authorize('admin', 'manager'), createBookingWithGuest);
 
 // Help request routes
 router.route('/help/requests')
@@ -55,6 +63,18 @@ router.route('/:id/help/assign')
 
 router.route('/:id/help/resolve')
   .put(protect, authorize('admin', 'manager', 'staff'), resolveHelpRequest);
+
+// Extend checkout date
+router.route('/:id/extend-checkout')
+  .put(protect, authorize('admin', 'manager'), extendCheckout);
+
+// Auto-extend overdue bookings
+router.route('/auto-extend/overdue')
+  .post(protect, authorize('admin', 'manager'), autoExtendOverdue);
+
+// Migrate existing bookings to add payment tracking fields
+router.route('/migrate-payment-fields')
+  .post(protect, authorize('admin'), migratePaymentFields);
 
 module.exports = router;
 

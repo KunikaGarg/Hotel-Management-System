@@ -6,6 +6,7 @@ import { LoginComponent } from './components/login/login.component';
 import { RoomsComponent } from './components/rooms/rooms.component';
 import { BookingComponent } from './components/booking/booking.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
+import { ReportsComponent } from './components/reports/reports.component';
 import { AuthGuard } from './guards/auth.guard';
 
 const routes: Routes = [
@@ -15,7 +16,8 @@ const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'rooms', component: RoomsComponent },
   { path: 'booking/:id', component: BookingComponent },
-  { path: 'dashboard', component: DashboardComponent, canActivate: [AuthGuard] }
+  { path: 'dashboard', component: DashboardComponent, canActivate: [AuthGuard] },
+  { path: 'reports', component: ReportsComponent, canActivate: [AuthGuard] }
 ];
 
 @NgModule({

@@ -1,0 +1,196 @@
+<!-- Page Header -->
+<div class="page-header fade-in-up">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+      <h1><i class="fas fa-chart-bar"></i> Monthly Bookings Report</h1>
+      <p>View detailed booking statistics for any month</p>
+    </div>
+    <button class="btn btn-secondary" (click)="goBack()">
+      <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </button>
+  </div>
+</div>
+
+<!-- Filter Section -->
+<div class="dashboard-card mb-4">
+  <div class="card-header-custom">
+    <h4><i class="fas fa-filter"></i> Select Month</h4>
+  </div>
+  <div class="card-body">
+    <div class="row">
+      <div class="col-md-4">
+        <div class="form-group">
+          <label for="monthSelect">Month</label>
+          <select id="monthSelect" 
+                  class="form-control" 
+                  [(ngModel)]="selectedMonth"
+                  name="month">
+            <option *ngFor="let month of months" [value]="month.value">
+              {{month.name}}
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="form-group">
+          <label for="yearSelect">Year</label>
+          <select id="yearSelect" 
+                  class="form-control" 
+                  [(ngModel)]="selectedYear"
+                  name="year">
+            <option *ngFor="let year of years" [value]="year">
+              {{year}}
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="form-group">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary btn-block" 
+                  (click)="loadMonthlyReport()"
+                  [disabled]="loading">
+            <span *ngIf="loading" class="spinner-border spinner-border-sm mr-1"></span>
+            <i *ngIf="!loading" class="fas fa-search"></i> Load Report
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4" *ngIf="monthlyBookings.length > 0">
+  <div class="col-md-3 mb-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-primary">
+        <i class="fas fa-calendar-check"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{getTotalBookings()}}</h3>
+        <p>Total Bookings</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 mb-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-success">
+        <i class="fas fa-check-circle"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{getCompletedBookings()}}</h3>
+        <p>Completed</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 mb-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-info">
+        <i class="fas fa-door-open"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{getActiveBookings()}}</h3>
+        <p>Active</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 mb-3">
+    <div class="stat-card">
+      <div class="stat-icon bg-warning">
+        <i class="fas fa-rupee-sign"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{getTotalRevenue() | currencyInr}}</h3>
+        <p>Total Revenue</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bookings Table -->
+<div class="dashboard-card">
+  <div class="card-header-custom">
+    <h4><i class="fas fa-list"></i> Bookings for {{months[parseInt(selectedMonth) - 1]?.name}} {{selectedYear}}</h4>
+    <button class="btn btn-success btn-sm" 
+            (click)="exportToCSV()"
+            *ngIf="monthlyBookings.length > 0">
+      <i class="fas fa-file-csv"></i> Export to CSV
+    </button>
+  </div>
+  
+  <div *ngIf="loading" class="alert alert-info mb-0">
+    <i class="fas fa-spinner fa-spin"></i> Loading report...
+  </div>
+
+  <div *ngIf="!loading && monthlyBookings.length === 0" class="text-center py-5">
+    <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+    <h5>No bookings found</h5>
+    <p class="text-muted">There are no bookings for the selected month.</p>
+  </div>
+
+  <div class="table-responsive" *ngIf="!loading && monthlyBookings.length > 0">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>Room</th>
+          <th>Type</th>
+          <th>Guest</th>
+          <th>Contact</th>
+          <th>Aadhaar</th>
+          <th>Check-In</th>
+          <th>Check-Out</th>
+          <th>Status</th>
+          <th>Total</th>
+          <th>Paid</th>
+          <th>Payment</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let booking of monthlyBookings">
+          <td><strong>{{booking.roomNumber}}</strong></td>
+          <td><span class="badge badge-info">{{booking.roomType | uppercase}}</span></td>
+          <td>
+            <strong>{{booking.guest}}</strong>
+            <div class="small text-muted">{{booking.guestEmail}}</div>
+          </td>
+          <td>{{booking.guestPhone | phoneFormat}}</td>
+          <td>{{booking.guestAadhaar}}</td>
+          <td>{{booking.checkIn | date:'mediumDate'}}</td>
+          <td>{{booking.checkOut | date:'mediumDate'}}</td>
+          <td>
+            <span class="badge" 
+                  [ngClass]="{
+                    'badge-success': booking.status === 'checked-out',
+                    'badge-primary': booking.status === 'checked-in',
+                    'badge-info': booking.status === 'confirmed',
+                    'badge-warning': booking.status === 'pending',
+                    'badge-danger': booking.status === 'cancelled'
+                  }">
+              {{booking.status | uppercase}}
+            </span>
+          </td>
+          <td>{{booking.totalPrice | currencyInr}}</td>
+          <td>{{booking.paidAmount | currencyInr}}</td>
+          <td>
+            <span class="badge"
+                  [ngClass]="{
+                    'badge-success': booking.paymentStatus === 'paid',
+                    'badge-warning': booking.paymentStatus === 'pending',
+                    'badge-danger': booking.paymentStatus === 'failed'
+                  }">
+              {{booking.paymentStatus | uppercase}}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="font-weight-bold">
+          <td colspan="8" class="text-right">Total Revenue:</td>
+          <td colspan="3">{{getTotalRevenue() | currencyInr}}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<!-- Made with Bob -->

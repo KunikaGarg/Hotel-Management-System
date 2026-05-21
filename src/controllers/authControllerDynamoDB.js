@@ -60,7 +60,7 @@ exports.login = async (req, res, next) => {
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
+        message: 'Email address not registered. Please try again or register a new account.'
       });
     }
 
@@ -70,7 +70,7 @@ exports.login = async (req, res, next) => {
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
+        message: 'Your password is wrong. Please try again.'
       });
     }
 
@@ -233,6 +233,182 @@ exports.getUsers = async (req, res, next) => {
       success: true,
       count: usersWithoutPassword.length,
       data: usersWithoutPassword
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+// @desc    Delete user (for managers)
+// @route   DELETE /api/auth/users/:id
+// @access  Private (Manager/Admin)
+exports.deleteUser = async (req, res, next) => {
+  try {
+    const userId = req.params.id;
+    
+    // Check if user exists
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    // Prevent deleting admin users
+    if (user.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot delete admin users'
+      });
+    }
+
+    // Prevent self-deletion
+    if (userId === req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot delete your own account'
+      });
+    }
+
+    await User.delete(userId);
+
+    res.status(200).json({
+      success: true,
+      message: 'User deleted successfully'
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+// @desc    Create staff member (for managers)
+// @route   POST /api/auth/users
+// @access  Private (Manager/Admin)
+exports.createStaff = async (req, res, next) => {
+  try {
+    const { name, email, password, role, phone, gender } = req.body;
+
+    // Validate required fields
+    if (!name || !email || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide name, email, password, and role'
+      });
+    }
+
+    // Validate role
+    if (!['staff', 'manager'].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Role must be either staff or manager'
+      });
+    }
+
+    // Check if user already exists
+    const existingUser = await User.findByEmail(email);
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'User with this email already exists'
+      });
+    }
+
+    // Create user
+    const user = new User({
+      name,
+      email,
+      password,
+      role,
+      phone,
+      gender
+    });
+
+    await user.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Staff member created successfully',
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone,
+        gender: user.gender
+      }
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+// @desc    Clean up old guest data (1 month after checkout)
+// @route   POST /api/auth/cleanup-guests
+// @access  Private (Admin/Manager)
+exports.cleanupOldGuests = async (req, res, next) => {
+  try {
+    const Booking = require('../models/BookingDynamoDB');
+    
+    // Get all bookings
+    const allBookings = await Booking.findAll();
+    
+    // Find bookings checked out more than 1 month ago
+    const oneMonthAgo = new Date();
+    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+    
+    const oldCheckouts = allBookings.filter(booking => {
+      if (booking.status === 'checked-out' && booking.updatedAt) {
+        const checkoutDate = new Date(booking.updatedAt);
+        return checkoutDate < oneMonthAgo;
+      }
+      return false;
+    });
+
+    // Get unique user IDs from old checkouts
+    const userIdsToCheck = [...new Set(oldCheckouts.map(b => b.userId))];
+    
+    let deletedCount = 0;
+    const deletedUsers = [];
+
+    for (const userId of userIdsToCheck) {
+      const user = await User.findById(userId);
+      
+      // Only delete guest users
+      if (user && user.role === 'guest') {
+        // Check if user has any active bookings
+        const userBookings = await Booking.findByUserId(userId);
+        const hasActiveBookings = userBookings.some(b =>
+          b.status !== 'checked-out' && b.status !== 'cancelled'
+        );
+        
+        // Only delete if no active bookings
+        if (!hasActiveBookings) {
+          await User.delete(userId);
+          deletedCount++;
+          deletedUsers.push({
+            id: user.id,
+            name: user.name,
+            email: user.email
+          });
+        }
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Cleaned up ${deletedCount} old guest account(s)`,
+      deletedCount,
+      deletedUsers
     });
   } catch (error) {
     res.status(400).json({

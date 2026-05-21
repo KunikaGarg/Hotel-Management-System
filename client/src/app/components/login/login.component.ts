@@ -44,7 +44,7 @@ export class LoginComponent implements OnInit {
           this.router.navigate(['/dashboard']);
         },
         error => {
-          this.error = error.error.message || 'Login failed';
+          this.error = (error.error && error.error.message) || error.message || 'Login failed';
           this.loading = false;
         }
       );

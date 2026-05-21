@@ -10,6 +10,11 @@
           <div *ngIf="success" class="alert alert-success">{{success}}</div>
           
           <form [formGroup]="bookingForm" (ngSubmit)="onSubmit()">
+            <div class="alert alert-warning" *ngIf="reservedDates.length > 0">
+              <i class="fas fa-exclamation-triangle"></i>
+              <strong>Note:</strong> This room has existing reservations. Please avoid selecting dates that overlap with reserved periods.
+            </div>
+            
             <div class="row">
               <div class="col-md-6">
                 <div class="form-group">
@@ -17,6 +22,9 @@
                   <input type="date" formControlName="checkInDate" class="form-control"
                          [attr.min]="today"
                          [ngClass]="{ 'is-invalid': submitted && f.checkInDate.errors }" />
+                  <small class="form-text text-muted" *ngIf="reservedDates.length > 0">
+                    <i class="fas fa-info-circle"></i> Some dates may be unavailable due to existing reservations
+                  </small>
                   <div *ngIf="submitted && f.checkInDate.errors" class="invalid-feedback">
                     <div *ngIf="f.checkInDate.errors.required">Check-in date is required</div>
                     <div *ngIf="f.checkInDate.errors.minDate">Check-in date cannot be before today</div>
@@ -27,13 +35,23 @@
               <div class="col-md-6">
                 <div class="form-group">
                   <label for="checkOutDate">Check-out Date</label>
-                  <input type="date" formControlName="checkOutDate" class="form-control" 
+                  <input type="date" formControlName="checkOutDate" class="form-control"
                          [ngClass]="{ 'is-invalid': submitted && f.checkOutDate.errors }" />
                   <div *ngIf="submitted && f.checkOutDate.errors" class="invalid-feedback">
                     <div *ngIf="f.checkOutDate.errors.required">Check-out date is required</div>
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div class="alert alert-info" *ngIf="reservedDates.length > 0">
+              <strong><i class="fas fa-calendar-times"></i> Reserved Periods:</strong>
+              <ul class="mb-0 mt-2">
+                <li *ngFor="let reservation of reservedDates">
+                  {{reservation.checkInDate | date:'mediumDate'}} to {{reservation.checkOutDate | date:'mediumDate'}}
+                  <span class="badge badge-warning ml-2">{{reservation.status}}</span>
+                </li>
+              </ul>
             </div>
 
             <div class="form-group">
@@ -108,16 +126,25 @@
             </div>
 
             <div class="form-group" *ngIf="!isLoggedIn">
-              <label for="password">Create Password</label>
-              <input type="password" formControlName="password" class="form-control"
-                     placeholder="Create password for future login"
-                     [ngClass]="{ 'is-invalid': submitted && f.password.errors }" />
+              <label for="password">Your Password</label>
+              <div class="input-group">
+                <input [type]="showPassword ? 'text' : 'password'"
+                       formControlName="password"
+                       class="form-control"
+                       readonly
+                       [ngClass]="{ 'is-invalid': submitted && f.password.errors }" />
+                <div class="input-group-append">
+                  <button class="btn btn-outline-secondary" type="button" (click)="togglePasswordVisibility()">
+                    <i [class]="showPassword ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                  </button>
+                </div>
+              </div>
               <small class="form-text text-muted">
-                This password will let you log in later and view your booking details.
+                <strong class="text-info">ℹ️ Note:</strong> Your password is set to your guest name.
+                You can use this to log in later and view your booking details.
               </small>
               <div *ngIf="submitted && f.password.errors" class="invalid-feedback d-block">
                 <div *ngIf="f.password.errors.required">Password is required for direct booking</div>
-                <div *ngIf="f.password.errors.minlength">Password must be at least 6 characters</div>
               </div>
             </div>
 

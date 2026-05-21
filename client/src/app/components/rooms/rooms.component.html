@@ -4,6 +4,70 @@
   <p>Find the perfect room for your stay</p>
 </div>
 
+<!-- Filter Section -->
+<div class="container mb-4" *ngIf="!loading">
+  <div class="card">
+    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+      <h5 class="mb-0"><i class="fas fa-filter"></i> Filter Rooms</h5>
+      <button class="btn btn-sm btn-light" (click)="toggleFilters()">
+        <i class="fas" [ngClass]="showFilters ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+      </button>
+    </div>
+    <div class="card-body" [class.d-none]="!showFilters">
+      <div class="row">
+        <div class="col-md-4">
+          <div class="form-group">
+            <label for="filterDate">
+              <i class="fas fa-calendar"></i> Check Availability for Date
+            </label>
+            <input
+              type="date"
+              id="filterDate"
+              class="form-control"
+              [(ngModel)]="selectedDate"
+              [min]="today"
+              (change)="onDateChange()"
+              placeholder="Select date">
+            <small class="form-text text-muted">
+              Leave empty to see today's status
+            </small>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="form-group">
+            <label for="filterRoomType">
+              <i class="fas fa-bed"></i> Room Type
+            </label>
+            <select
+              id="filterRoomType"
+              class="form-control"
+              [(ngModel)]="selectedRoomType"
+              (change)="onRoomTypeChange()">
+              <option value="">All Types</option>
+              <option *ngFor="let type of roomTypes" [value]="type">{{type | titlecase}}</option>
+            </select>
+          </div>
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <div class="form-group w-100">
+            <button class="btn btn-secondary btn-block" (click)="clearFilters()">
+              <i class="fas fa-times"></i> Clear Filters
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="alert alert-info mb-0" *ngIf="selectedDate">
+        <i class="fas fa-info-circle"></i>
+        Showing availability for <strong>{{selectedDate | date:'mediumDate'}}</strong>
+      </div>
+      <div class="alert alert-info mb-0" *ngIf="!selectedDate">
+        <i class="fas fa-info-circle"></i>
+        Showing current room status for <strong>today</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Loading State -->
 <div *ngIf="loading" class="text-center my-5">
   <div class="spinner-border text-primary" role="status">
@@ -19,7 +83,7 @@
 
 <!-- Rooms Grid -->
 <div class="row" *ngIf="!loading">
-  <div class="col-lg-4 col-md-6 mb-4" *ngFor="let room of rooms; let i = index">
+  <div class="col-lg-4 col-md-6 mb-4" *ngFor="let room of filteredRooms; let i = index">
     <div class="room-card fade-in-up" [style.animation-delay]="(i * 0.1) + 's'">
       <!-- Room Image -->
       <div class="room-image">
@@ -28,9 +92,9 @@
              class="room-image-tag"
              (error)="onRoomImageError(room)">
         <div class="room-overlay">
-          <span class="room-status-badge" [ngClass]="getStatusClass(room.status)">
-            <i class="fas" [ngClass]="room.status === 'available' ? 'fa-check-circle' : 'fa-times-circle'"></i>
-            {{room.status}}
+          <span class="room-status-badge" [ngClass]="getStatusClass(room.displayStatus)">
+            <i class="fas" [ngClass]="room.displayStatus === 'available' ? 'fa-check-circle' : 'fa-times-circle'"></i>
+            {{room.displayStatus}}
           </span>
         </div>
       </div>
@@ -91,12 +155,12 @@
             <span class="price-amount">{{room.price | currencyInr}}</span>
             <span class="price-period">/night</span>
           </div>
-          <a [routerLink]="['/booking', room.id]" 
+          <a [routerLink]="['/booking', room.id]"
              class="btn btn-book"
-             *ngIf="room.status === 'available'">
+             *ngIf="room.displayStatus === 'available'">
             <i class="fas fa-calendar-check"></i> Book Now
           </a>
-          <button class="btn btn-unavailable" disabled *ngIf="room.status !== 'available'">
+          <button class="btn btn-unavailable" disabled *ngIf="room.displayStatus !== 'available'">
             <i class="fas fa-ban"></i> Not Available
           </button>
         </div>
@@ -105,11 +169,15 @@
   </div>
 
   <!-- Empty State -->
-  <div class="col-12" *ngIf="rooms.length === 0">
+  <div class="col-12" *ngIf="filteredRooms.length === 0">
     <div class="empty-state">
       <i class="fas fa-bed empty-icon"></i>
-      <h3>No Rooms Available</h3>
-      <p>Please check back later or contact us for more information.</p>
+      <h3>No Rooms Found</h3>
+      <p *ngIf="selectedDate || selectedRoomType">Try adjusting your filters to see more rooms.</p>
+      <p *ngIf="!selectedDate && !selectedRoomType">Please check back later or contact us for more information.</p>
+      <button class="btn btn-secondary mr-2" (click)="clearFilters()" *ngIf="selectedDate || selectedRoomType">
+        <i class="fas fa-times"></i> Clear Filters
+      </button>
       <a routerLink="/" class="btn btn-primary">
         <i class="fas fa-home"></i> Back to Home
       </a>

@@ -18,9 +18,12 @@ export class BookingComponent implements OnInit {
   success = '';
   roomId: string;
   room: any;
+  reservedDates: any[] = [];
+  disabledDates: string[] = [];
 
   today = new Date().toISOString().split('T')[0];
   isLoggedIn = false;
+  showPassword = false;
 
   constructor(
     private formBuilder: FormBuilder,
@@ -49,8 +52,15 @@ export class BookingComponent implements OnInit {
     });
 
     if (!this.isLoggedIn) {
-      this.f.password.setValidators([Validators.required, Validators.minLength(6)]);
+      this.f.password.setValidators([Validators.required, Validators.minLength(1)]);
       this.f.password.updateValueAndValidity();
+      
+      // Update password when guest name changes
+      this.f.guestName.valueChanges.subscribe(name => {
+        if (name) {
+          this.f.password.setValue(name);
+        }
+      });
     }
 
     this.prefillBookingContext();
@@ -65,11 +75,42 @@ export class BookingComponent implements OnInit {
       .subscribe(
         data => {
           this.room = data.data;
+          this.loadReservedDates();
         },
         error => {
           this.error = 'Failed to load room details';
         }
       );
+  }
+
+  loadReservedDates() {
+    this.roomService.getReservedDates(this.roomId)
+      .subscribe(
+        data => {
+          this.reservedDates = data.data || [];
+          this.generateDisabledDates();
+        },
+        error => {
+          console.error('Failed to load reserved dates', error);
+        }
+      );
+  }
+
+  generateDisabledDates() {
+    this.disabledDates = [];
+    this.reservedDates.forEach(reservation => {
+      const start = new Date(reservation.checkInDate);
+      const end = new Date(reservation.checkOutDate);
+      
+      // Add all dates in the range
+      for (let d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+        this.disabledDates.push(d.toISOString().split('T')[0]);
+      }
+    });
+  }
+
+  isDateDisabled(dateString: string): boolean {
+    return this.disabledDates.includes(dateString);
   }
 
   get f() { return this.bookingForm.controls; }
@@ -107,6 +148,10 @@ export class BookingComponent implements OnInit {
       );
   }
 
+  togglePasswordVisibility() {
+    this.showPassword = !this.showPassword;
+  }
+
   onSubmit() {
     this.submitted = true;
     this.error = '';
@@ -139,14 +184,16 @@ export class BookingComponent implements OnInit {
       .subscribe(
         data => {
           this.loading = false;
-          this.success = data.accountCreated
-            ? 'Booking confirmed successfully. Your account was also created. You can now login with your email and password.'
-            : 'Booking confirmed successfully. Payment can be completed after reaching the hotel.';
+          if (data.accountCreated) {
+            this.success = `Booking confirmed successfully! Your account has been created with the password shown above. Please save this password to login later.`;
+          } else {
+            this.success = 'Booking confirmed successfully. Payment can be completed after reaching the hotel.';
+          }
           this.submitted = false;
 
           setTimeout(() => {
             this.router.navigate([this.isLoggedIn ? '/dashboard' : '/login']);
-          }, 5000);
+          }, 8000);
         },
         error => {
           this.error = (error.error && error.error.message) || 'Booking failed';
